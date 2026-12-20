@@ -1,4 +1,4 @@
-# Sổ Sàn
+# Kiểm Thuế Shop
 
 Browser-only tool for Vietnamese online sellers: import Shopee / TikTok Shop / Lazada revenue reports
 (.xlsx/.csv), get 2026 revenue per channel, marketplace-withheld VAT/PIT, the 1bn-VND threshold status,

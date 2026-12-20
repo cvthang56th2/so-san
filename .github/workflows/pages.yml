@@ -1,6 +1,6 @@
 # Deploys dist/ to GitHub Pages (public repo cvthang56th2/so-san, published from the
 # autonomous-founder workspace's product/ folder via git subtree).
-name: Deploy Sổ Sàn to GitHub Pages
+name: Deploy Kiểm Thuế Shop to GitHub Pages
 on:
   push:
     branches: [main]

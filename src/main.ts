@@ -54,7 +54,7 @@ const bizAddr = $<HTMLInputElement>('b-addr')
 
 const FIELDS: Field[] = ['orderId', 'date', 'rowType', 'status', 'revenue', 'refund', 'vat', 'pit', 'taxTotal']
 
-const LAZADA_STATEMENT = 'File sao kê dạng mỗi dòng một loại phí (Fee Name), như sao kê Lazada, chưa được hỗ trợ. Sổ Sàn sẽ không tính file này để tránh ra số sai.'
+const LAZADA_STATEMENT = 'File sao kê dạng mỗi dòng một loại phí (Fee Name), như sao kê Lazada, chưa được hỗ trợ. Kiểm Thuế Shop sẽ không tính file này để tránh ra số sai.'
 
 function isFeeLineStatement(header: Cell[]): boolean {
   return header.some((c) => /^(fee name|ten phi|loai phi)$/.test(fold(c)))
@@ -305,7 +305,7 @@ function renderResult(s: Summary, orders: Order[], skipped: SkippedRow[], manual
       const info = { name: bizName.value.trim(), taxCode: bizTax.value.trim(), address: bizAddr.value.trim() }
       const blob = await buildWorkbook(summaryRows(s, TAX_CONFIG), buildS1aSheet(ledgerLines(orders, manual, TAX_CONFIG), info, TAX_CONFIG))
       const url = URL.createObjectURL(blob)
-      const a = h('a', { href: url, download: `so-san-${TAX_CONFIG.taxYear}.xlsx` })
+      const a = h('a', { href: url, download: `kiem-thue-shop-${TAX_CONFIG.taxYear}.xlsx` })
       document.body.append(a)
       a.click()
       a.remove()
