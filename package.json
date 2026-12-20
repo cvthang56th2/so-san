@@ -1,0 +1,23 @@
+{
+  "name": "so-san",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/papaparse": "^5.5.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "papaparse": "^5.7.2",
+    "read-excel-file": "^9.3.30",
+    "write-excel-file": "^4.1.21"
+  }
+}
