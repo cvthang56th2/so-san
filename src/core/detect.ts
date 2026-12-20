@@ -6,7 +6,7 @@ import type { Cell, Channel, Field, Mapping } from './types'
  * Folded form: lowercase, no diacritics. Matching is "header contains synonym".
  */
 export const SYNONYMS: Record<Field, string[]> = {
-  orderId: ['ma don hang', 'ma don', 'so don hang', 'order id', 'order no', 'order number', 'order sn', 'ma dh'],
+  orderId: ['ma don hang', 'ma don', 'so don hang', 'order adjustment id', 'order id', 'order no', 'order number', 'order sn', 'ma dh'],
   date: [
     'ngay hoan thanh thanh toan',
     'ngay thanh toan',
@@ -14,7 +14,9 @@ export const SYNONYMS: Record<Field, string[]> = {
     'thoi gian hoan thanh',
     'ngay giao hang thanh cong',
     'ngay giao dich',
-    'settlement',
+    'order settled time',
+    'settled time',
+    'thoi gian quyet toan',
     'paid time',
     'ngay dat hang',
     'thoi gian dat hang',
@@ -26,6 +28,10 @@ export const SYNONYMS: Record<Field, string[]> = {
   revenue: [
     'doanh thu tinh thue',
     'doanh thu chiu thue',
+    'total revenue',
+    'tong doanh thu',
+    'gia san pham',
+    'gia tri mon hang',
     'doanh thu',
     'tong tien hang',
     'gia tri don hang',
@@ -40,13 +46,19 @@ export const SYNONYMS: Record<Field, string[]> = {
   pit: ['thue tncn', 'personal income tax', 'pit'],
   taxTotal: ['tong thue khau tru', 'thue khau tru', 'thue da khau tru', 'thue nop thay', 'tax withheld', 'withholding tax'],
   status: ['trang thai don hang', 'trang thai', 'order status', 'status'],
-  refund: ['so tien hoan', 'tien hoan', 'hoan tien', 'refund amount', 'refund', 'tra hang'],
+  refund: ['so tien hoan lai', 'so tien hoan', 'tien hoan', 'hoan tien', 'refund amount', 'refund', 'tra hang'],
+  rowType: ['loai giao dich', 'loai dong', 'loai', 'type'],
 }
 
 const FIELDS = Object.keys(SYNONYMS) as Field[]
 
+const ID_HEADER = /(^| )(id|ma don hang|ma don|ma yeu cau|ma thanh toan|ma giao dich|ma van don|statement id|order sn)( |$)/
+const NET_PAYOUT = /tong tien da thanh toan|settlement amount|so tien thuc nhan|thuc nhan|payout/
+/** Seller-borne discounts (Shopee: "Mã ưu đãi do Người Bán chịu", "Mã hoàn xu do Người Bán chịu"...). */
+const SELLER_DISCOUNT = /(do )?nguoi ban chiu|seller (funded|borne) (discount|voucher)/
+
 export function emptyMapping(): Mapping {
-  return { orderId: -1, date: -1, revenue: -1, vat: -1, pit: -1, taxTotal: -1, status: -1, refund: -1 }
+  return { orderId: -1, date: -1, revenue: -1, vat: -1, pit: -1, taxTotal: -1, status: -1, refund: -1, rowType: -1, discounts: [] }
 }
 
 /** Score how well a header cell matches a field: higher is better, 0 = no match. */
@@ -74,6 +86,14 @@ export function mapHeaders(headerRow: Cell[]): Mapping {
       // A tax column is not revenue even if it says "doanh thu" (e.g. "thue tren doanh thu").
       if (field === 'revenue' && /(^| )thue( |$)/.test(h)) score = 0
       if (field === 'date' && /(^| )(gio|time)( |$)/.test(h) && !/ngay|date/.test(h) && score < 3) score = 0
+      // Identifier columns (order id, refund-request id, payout id) are never amounts or dates.
+      if (field !== 'orderId' && field !== 'status' && field !== 'rowType' && ID_HEADER.test(h)) score = 0
+      // Net payout after fees is not taxable revenue.
+      if (field === 'revenue' && NET_PAYOUT.test(h)) score = 0
+      // Seller-borne discount columns are deductions, never revenue.
+      if (field === 'revenue' && SELLER_DISCOUNT.test(h)) score = 0
+      // "Type" must be a whole header, not part of e.g. "payment type".
+      if (field === 'rowType' && !/^(loai giao dich|loai dong|loai|type)$/.test(h)) score = 0
       if (score > 0) pairs.push({ field, col, score })
     }
   })
@@ -84,11 +104,19 @@ export function mapHeaders(headerRow: Cell[]): Mapping {
     mapping[p.field] = p.col
     usedCols.add(p.col)
   }
+  folded.forEach((h, col) => {
+    if (SELLER_DISCOUNT.test(h) && !usedCols.has(col)) mapping.discounts.push(col)
+  })
+  // TikTok Shop "Total revenue" is already net of seller discounts and refunds: do not subtract again.
+  if (mapping.revenue !== -1 && /^(total revenue|tong doanh thu)$/.test(folded[mapping.revenue] ?? '')) {
+    mapping.refund = -1
+    mapping.discounts = []
+  }
   return mapping
 }
 
 function mappedCount(m: Mapping): number {
-  return FIELDS.filter((f) => m[f] !== -1).length
+  return FIELDS.filter((f) => f !== 'rowType' && m[f] !== -1).length
 }
 
 /** Find the header row within the first rows (exports often have title rows above it). */

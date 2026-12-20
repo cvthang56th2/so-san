@@ -6,7 +6,7 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
   other: 'Kênh khác',
 }
 
-export type Field = 'orderId' | 'date' | 'revenue' | 'vat' | 'pit' | 'taxTotal' | 'status' | 'refund'
+export type Field = 'orderId' | 'date' | 'revenue' | 'vat' | 'pit' | 'taxTotal' | 'status' | 'refund' | 'rowType'
 export const FIELD_LABEL: Record<Field, string> = {
   orderId: 'Mã đơn hàng',
   date: 'Ngày',
@@ -16,10 +16,14 @@ export const FIELD_LABEL: Record<Field, string> = {
   taxTotal: 'Tổng thuế đã khấu trừ',
   status: 'Trạng thái đơn',
   refund: 'Tiền hoàn / trả hàng',
+  rowType: 'Loại dòng (Order / điều chỉnh)',
 }
 
-/** Column index per field; -1 = not mapped. */
-export type Mapping = Record<Field, number>
+/**
+ * Column index per field; -1 = not mapped. `discounts` lists seller-borne discount columns
+ * (e.g. Shopee "... do Người Bán chịu") subtracted from revenue.
+ */
+export type Mapping = Record<Field, number> & { discounts: number[] }
 
 export type Cell = string | number | boolean | Date | null
 

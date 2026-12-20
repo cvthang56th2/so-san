@@ -70,6 +70,12 @@ body {
 .drop-main { font-weight: 650; color: var(--pen); }
 .drop-sub { font-size: .9rem; color: var(--ink-soft); }
 
+.howto { margin-top: .9rem; font-size: .95rem; }
+.howto summary { cursor: pointer; color: var(--pen); }
+.howto dl { margin: .6rem 0 0; }
+.howto dt { font-weight: 650; margin-top: .5rem; }
+.howto dd { margin: .1rem 0 0; color: var(--ink-soft); max-width: 38em; }
+.howto .hint { margin-top: .6rem; }
 .files { display: grid; gap: .75rem; margin-top: 1rem; }
 .file { border: 1px solid var(--rule); padding: .85rem 1rem; background: #fff; }
 .file-head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }

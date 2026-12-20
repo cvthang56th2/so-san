@@ -3,6 +3,12 @@ import { parseVnd } from './money'
 import { fold } from './text'
 import type { Cell, Channel, Mapping, Order, OrderStatus, SkippedRow } from './types'
 
+/** Rows of an "Order" type; other types (adjustments, payouts) are listed as skipped. */
+export function isOrderRowType(value: unknown): boolean {
+  const s = fold(value)
+  return s === '' || /^(order|orders|don hang|don)$/.test(s)
+}
+
 export function classifyStatus(value: unknown): OrderStatus {
   const s = fold(value)
   if (!s) return 'completed'
@@ -50,7 +56,13 @@ export function normalizeRows(input: NormalizeInput): NormalizeResult {
       skipped.push({ source, row: rowNo, reason: 'Dòng tổng cộng' })
       continue
     }
-    const revenueCell = parseVnd(cell(row, m.revenue))
+    if (m.rowType >= 0 && !isOrderRowType(cell(row, m.rowType))) {
+      skipped.push({ source, row: rowNo, reason: `Loại dòng "${String(cell(row, m.rowType))}" không phải đơn hàng` })
+      continue
+    }
+    const revenueRaw = parseVnd(cell(row, m.revenue))
+    const discount = m.discounts.reduce((a, c) => a + Math.abs(num(row, c)), 0)
+    const revenueCell = revenueRaw === null ? null : revenueRaw - discount
     const vat = num(row, m.vat)
     const pit = num(row, m.pit)
     const taxUnsplit = m.vat === -1 && m.pit === -1 ? num(row, m.taxTotal) : 0

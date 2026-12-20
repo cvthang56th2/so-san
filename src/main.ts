@@ -25,6 +25,7 @@ import {
 } from './core'
 import { buildWorkbook, summaryRows } from './io/export'
 import { readSpreadsheet } from './io/read'
+import { fold } from './core/text'
 import { h } from './ui/dom'
 
 interface Source {
@@ -51,7 +52,13 @@ const bizName = $<HTMLInputElement>('b-name')
 const bizTax = $<HTMLInputElement>('b-tax')
 const bizAddr = $<HTMLInputElement>('b-addr')
 
-const FIELDS: Field[] = ['orderId', 'date', 'status', 'revenue', 'refund', 'vat', 'pit', 'taxTotal']
+const FIELDS: Field[] = ['orderId', 'date', 'rowType', 'status', 'revenue', 'refund', 'vat', 'pit', 'taxTotal']
+
+const LAZADA_STATEMENT = 'File sao kê dạng mỗi dòng một loại phí (Fee Name), như sao kê Lazada, chưa được hỗ trợ. Sổ Sàn sẽ không tính file này để tránh ra số sai.'
+
+function isFeeLineStatement(header: Cell[]): boolean {
+  return header.some((c) => /^(fee name|ten phi|loai phi)$/.test(fold(c)))
+}
 
 async function addFiles(list: FileList | File[]) {
   for (const file of Array.from(list)) {
@@ -61,6 +68,11 @@ async function addFiles(list: FileList | File[]) {
       for (const sheet of sheets) {
         const found = findHeaderRow(sheet.rows)
         if (!found) continue
+        if (isFeeLineStatement(sheet.rows[found.index] ?? [])) {
+          state.sources.push({ id: state.nextId++, fileName: file.name, sheetName: sheets.length > 1 ? sheet.name : '', rows: [], headerIndex: 0, mapping: emptyMapping(), channel: 'lazada', error: LAZADA_STATEMENT })
+          added++
+          continue
+        }
         state.sources.push({
           id: state.nextId++,
           fileName: file.name,
@@ -175,6 +187,9 @@ function renderSource(src: Source, parsed: { orders: Order[]; skipped: SkippedRo
     ),
     src.error ? h('p', { class: 'file-err' }, src.error) : null,
     problems.length ? h('ul', { class: 'problems' }, ...problems.map((p) => h('li', {}, p))) : null,
+    src.mapping.discounts.length
+      ? h('p', { class: 'file-meta' }, `Doanh thu đã trừ giảm giá do người bán chịu: ${src.mapping.discounts.map((c) => columnLabel(src, c)).join('; ')}`)
+      : null,
     src.rows.length
       ? h('details', { class: 'mapping', open: problems.length > 0 || !!src.error }, h('summary', {}, 'Kiểm tra cột đã nhận diện'), mapGrid)
       : null,
@@ -189,7 +204,7 @@ function removeSource(id: number) {
 function manualRevenue(): ManualRevenue[] {
   return [
     { label: 'Facebook, Zalo, website', amount: parseVnd(manualSocial.value) ?? 0 },
-    { label: 'bán tại cửa hàng, kênh khác', amount: parseVnd(manualOffline.value) ?? 0 },
+    { label: 'bán tại cửa hàng, Lazada, kênh khác', amount: parseVnd(manualOffline.value) ?? 0 },
   ]
 }
 

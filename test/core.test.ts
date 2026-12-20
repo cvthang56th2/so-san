@@ -71,7 +71,7 @@ describe('header detection', () => {
 
   it('maps Vietnamese headers, preferring the payment-completion date', () => {
     const m = mapHeaders(header)
-    expect(m).toEqual({ orderId: 0, date: 2, status: 3, revenue: 4, vat: 5, pit: 6, taxTotal: -1, refund: 7 })
+    expect(m).toEqual({ orderId: 0, date: 2, status: 3, revenue: 4, vat: 5, pit: 6, taxTotal: -1, refund: 7, rowType: -1, discounts: [] })
     expect(mappingProblems(m)).toEqual([])
   })
 
@@ -106,6 +106,49 @@ describe('header detection', () => {
     expect(detectChannel('Order.all.shopee.xlsx', [])).toBe('shopee')
     expect(detectChannel('income.xlsx', [['TikTok Shop Seller Center']])).toBe('tiktok')
     expect(detectChannel('x.csv', [])).toBe('other')
+  })
+})
+
+// Header layouts below follow public seller guides (sothuesan.manixstudio.com export guide, 11/2026)
+// and are NOT verified against real exports yet. Values are synthetic.
+describe('marketplace layouts (best-known headers)', () => {
+  it('Shopee income sheet: product price minus seller vouchers, ignores IDs and net payout', () => {
+    const header: Cell[] = ['Loại', 'Mã đơn hàng', 'Mã Yêu Cầu Hoàn Tiền', 'Ngày đặt hàng', 'Ngày hoàn thành thanh toán', 'Giá sản phẩm', 'Số tiền hoàn lại', 'Mã ưu đãi do Người Bán chịu', 'Mã hoàn xu do Người bán chịu', 'Phí cố định', 'Thuế GTGT', 'Thuế TNCN', 'Tổng tiền đã thanh toán']
+    const m = mapHeaders(header)
+    expect(m.revenue).toBe(5)
+    expect(m.refund).toBe(6)
+    expect(m.orderId).toBe(1)
+    expect(m.date).toBe(4)
+    expect(m.vat).toBe(10)
+    expect(m.pit).toBe(11)
+    expect(m.rowType).toBe(0)
+    expect(m.discounts).toEqual([7, 8])
+    const rows: Cell[][] = [
+      header,
+      ['Order', 'S1', 'R9', '01/03/2026', '05/03/2026', 500_000, 0, -20_000, -5_000, -10_000, -4_750, -2_375, 457_875],
+      ['Order', 'S2', '', '02/03/2026', '06/03/2026', 300_000, 300_000, 0, 0, 0, 0, 0, 0],
+      ['Adjustment', '', '', '', '07/03/2026', 15_000, 0, 0, 0, 0, 0, 0, 15_000],
+    ]
+    const { orders, skipped } = normalizeRows({ rows, headerIndex: 0, mapping: m, channel: 'shopee', source: 's', taxYear: 2026 })
+    expect(orders.map((o) => [o.orderId, o.revenue, o.refund, o.vatWithheld, o.pitWithheld])).toEqual([
+      ['S1', 475_000, 0, 4_750, 2_375],
+      ['S2', 300_000, 300_000, 0, 0],
+    ])
+    expect(skipped[0]?.reason).toContain('Adjustment')
+    const s = summarize(orders, [], TAX_CONFIG)
+    expect(s.marketplaceNetRevenue).toBe(475_000)
+    expect(s.totalWithheld).toBe(7_125)
+  })
+
+  it('TikTok Shop settlement: Total revenue is used as-is (no second refund deduction)', () => {
+    const header: Cell[] = ['Order/adjustment ID', 'Type', 'Order created time', 'Order settled time', 'Currency', 'Total settlement amount', 'Total revenue', 'Subtotal after seller discounts', 'Refund subtotal after seller discounts', 'Thuế GTGT', 'Thuế TNCN']
+    const m = mapHeaders(header)
+    expect(m.orderId).toBe(0)
+    expect(m.rowType).toBe(1)
+    expect(m.date).toBe(3)
+    expect(m.revenue).toBe(6)
+    expect(m.refund).toBe(-1)
+    expect(m.vat).toBe(9)
   })
 })
 
